@@ -146,8 +146,8 @@ class JobMatcher:
 
         if country_codes:
             placeholders = ",".join("?" * len(country_codes))
-            query += f" AND country IN ({placeholders})"
-            params = tuple(c.upper() for c in country_codes)
+            query += f" AND LOWER(country) IN ({placeholders})"
+            params = tuple(c.lower() for c in country_codes)
 
         query += f" LIMIT {limit}"
 
@@ -167,6 +167,7 @@ class JobMatcher:
             try:
                 update_row(
                     "jobs",
+                    job_dict["id"],
                     {
                         "match_score": score,
                         "match_details": json.dumps({
@@ -176,8 +177,6 @@ class JobMatcher:
                         }),
                         "status": "scored" if score >= self.min_score else "low_match",
                     },
-                    "id = ?",
-                    (job_dict["id"],),
                 )
                 scored += 1
                 if score >= self.min_score:
