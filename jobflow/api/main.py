@@ -292,12 +292,12 @@ async def list_applications(
             else:
                 kanban_columns.setdefault(col, []).append(app)
 
-        # Include scraped jobs (status='new') from jobs table in the "new" column
+        # Include saved/scraped jobs (new, or scored above the match threshold) in the "new" column
         scraped_jobs = fetch_all("""
             SELECT id, job_title, company_name, platform, country,
                    salary_min, salary_max, currency, application_url, created_at
             FROM jobs
-            WHERE status = 'new'
+            WHERE status IN ('new', 'scored')
             ORDER BY created_at DESC
             LIMIT 200
         """)
@@ -610,7 +610,10 @@ async def start_agent(payload: AgentStartPayload):
                     job_ids = [j["id"] for j in jobs]
                 bot = ApplicationBot()
                 results = asyncio.run(bot.run(job_ids))
-                agent_status[agent_name]["result"] = {"applied": len(results)}
+                agent_status[agent_name]["result"] = {
+                    "applied": sum(1 for r in results if r.get("success")),
+                    "prepared": len(results),
+                }
 
             elif agent_name == "scheduler":
                 from jobflow.agents.interview_scheduler import InterviewScheduler

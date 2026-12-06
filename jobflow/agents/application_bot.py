@@ -172,7 +172,7 @@ class ApplicationBot:
             try:
                 answer = llm.answer_question(
                     question=question,
-                    context="I am an experienced AI/ML engineer applying for this position. I have 5+ years experience."
+                    context="I am an AI/ML engineer applying for this position."
                 )
                 answers.append(answer)
             except Exception as e:
@@ -290,16 +290,15 @@ class ApplicationBot:
                     'button:has-text("Submit")',
                     '[class*="submit"]',
                 ]
-                submitted = False
+                submit_found = False
                 for sel in submit_selectors:
                     try:
                         btn = await page.query_selector(sel)
                         if btn:
                             await asyncio.sleep(random.uniform(0.5, 1.0))
-                            # In production, uncomment: await btn.click()
-                            # For safety, we log but don't auto-click in this version
+                            # Auto-submit is intentionally disabled: the form is only pre-filled.
                             logger.info(f"Found submit button: {sel} (click disabled for safety)")
-                            submitted = True
+                            submit_found = True
                             break
                     except Exception:
                         continue
@@ -307,9 +306,12 @@ class ApplicationBot:
                 await asyncio.sleep(1.5)
                 screenshot_path = await self.capture_screenshot(page, job_id)
                 result["screenshot_path"] = screenshot_path
-                result["success"] = True
-                result["notes"] = "Form filled successfully. Submit button located."
-                self.applications_this_hour += 1
+                # Nothing was submitted, so this must not be recorded as a successful application.
+                result["success"] = False
+                if submit_found:
+                    result["notes"] = f"Form pre-filled, NOT submitted (auto-submit disabled). Submit manually: {app_url}"
+                else:
+                    result["notes"] = f"No submit button found, NOT submitted. Apply manually: {app_url}"
 
             except Exception as e:
                 logger.error(f"Application error for job {job_id}: {e}")
@@ -336,6 +338,10 @@ class ApplicationBot:
             job = fetch_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
             if not job:
                 logger.warning(f"Job not found: {job_id}")
+                continue
+
+            if fetch_one("SELECT id FROM applications WHERE job_id = ?", (job_id,)):
+                logger.info(f"Job {job_id} already has an application record, skipping")
                 continue
 
             # Get latest resume version
@@ -366,8 +372,9 @@ class ApplicationBot:
                 "screenshot_path": result.get("screenshot_path", ""),
             })
 
-            # Update job status
-            update_row("jobs", job_id, {"status": "applied"}, id_column="id")
+            # Only mark the job as applied when the application was really submitted
+            if result["success"]:
+                update_row("jobs", job_id, {"status": "applied"}, id_column="id")
 
             result["application_id"] = app_id
             results.append(result)
