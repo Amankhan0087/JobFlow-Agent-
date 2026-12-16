@@ -596,7 +596,7 @@ async def start_agent(payload: AgentStartPayload):
                 customizer = ResumeCustomizer()
                 job_ids = payload.job_ids or []
                 if not job_ids:
-                    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'new' LIMIT 10")
+                    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'scored' ORDER BY match_score DESC LIMIT 10")
                     job_ids = [j["id"] for j in jobs]
                 results = [customizer.run(jid) for jid in job_ids]
                 agent_status[agent_name]["result"] = {"customized": len([r for r in results if r])}
@@ -606,7 +606,11 @@ async def start_agent(payload: AgentStartPayload):
                 from jobflow.agents.application_bot import ApplicationBot
                 job_ids = payload.job_ids or []
                 if not job_ids:
-                    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'new' LIMIT 5")
+                    jobs = fetch_all(
+                        "SELECT id FROM jobs WHERE status = 'scored' "
+                        "AND id NOT IN (SELECT job_id FROM applications) "
+                        "ORDER BY match_score DESC LIMIT 5"
+                    )
                     job_ids = [j["id"] for j in jobs]
                 bot = ApplicationBot()
                 results = asyncio.run(bot.run(job_ids))

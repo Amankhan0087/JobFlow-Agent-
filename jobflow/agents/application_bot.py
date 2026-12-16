@@ -395,10 +395,15 @@ def run_sync(job_ids: List[str]) -> List[Dict]:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     from jobflow.database.db import fetch_all
-    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'new' LIMIT 3")
+    jobs = fetch_all(
+        "SELECT id FROM jobs WHERE status = 'scored' "
+        "AND id NOT IN (SELECT job_id FROM applications) "
+        "ORDER BY match_score DESC LIMIT 3"
+    )
     if jobs:
         job_ids = [j["id"] for j in jobs]
         results = run_sync(job_ids)
-        print(f"Applied to {len(results)} jobs")
+        submitted = sum(1 for r in results if r.get("success"))
+        print(f"Prepared {len(results)} applications, submitted {submitted}. Auto-submit is off: submit each one manually.")
     else:
-        print("No new jobs. Run scraper first.")
+        print("No scored jobs without an application. Run the scraper and matcher first.")
