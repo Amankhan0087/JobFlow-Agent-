@@ -3,7 +3,11 @@
   "currency": "EUR",
   "salary_range": {"min": 50000, "max": 130000},
   "job_boards": ["linkedin", "stepstone", "xing", "indeed"],
-  "visa_required": false,
+  "sources": ["arbeitnow"],
+  "source_options": {
+    "arbeitnow": {"pages": 2, "visa_sponsorship": true, "delay": 1}
+  },
+  "visa_required": true,
   "accommodation_filter": false,
   "daily_application_limit": 15,
   "browser_profile": "germany_profile",

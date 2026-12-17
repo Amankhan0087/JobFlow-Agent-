@@ -579,9 +579,8 @@ async def start_agent(payload: AgentStartPayload):
     def run_agent():
         try:
             if agent_name == "scraper":
-                from jobflow.agents.job_scraper import JobScraper
-                scraper = JobScraper()
-                result = scraper.run(payload.country_codes)
+                from jobflow.agents.job_sources import JobSources
+                result = JobSources().run(payload.country_codes)
                 agent_status[agent_name]["result"] = result
 
             elif agent_name == "matcher":
