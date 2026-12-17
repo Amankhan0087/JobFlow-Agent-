@@ -1,0 +1,12 @@
+{
+  "country": "Remote",
+  "always": true,
+  "currency": "USD",
+  "language": "en",
+  "sources": ["remotive", "himalayas"],
+  "source_options": {
+    "remotive": {"queries": ["machine learning", "ai engineer"], "limit": 100, "delay": 31},
+    "himalayas": {"limit": 20, "pages": 5, "delay": 1}
+  },
+  "eligible_locations": ["worldwide", "anywhere", "global"]
+}

@@ -292,6 +292,31 @@ async def list_applications(
             else:
                 kanban_columns.setdefault(col, []).append(app)
 
+        # Include saved/scraped jobs (new, or scored above the match threshold) in the "new" column
+        scraped_jobs = fetch_all("""
+            SELECT id, job_title, company_name, platform, country,
+                   salary_min, salary_max, currency, application_url, created_at
+            FROM jobs
+            WHERE status IN ('new', 'scored')
+            ORDER BY created_at DESC
+            LIMIT 200
+        """)
+        for job in scraped_jobs:
+            kanban_columns["new"].append({
+                "id": f"job_{job['id']}",
+                "job_title": job.get("job_title") or "Unknown Role",
+                "company_name": job.get("company_name") or "Unknown Company",
+                "platform": job.get("platform") or "extension",
+                "country": job.get("country") or "UAE",
+                "salary_min": job.get("salary_min"),
+                "salary_max": job.get("salary_max"),
+                "currency": job.get("currency"),
+                "application_url": job.get("application_url"),
+                "applied_at": job.get("created_at"),
+                "status": "new",
+                "_source": "jobs",
+            })
+
         return {
             "applications": apps,
             "total": len(apps),
@@ -554,9 +579,8 @@ async def start_agent(payload: AgentStartPayload):
     def run_agent():
         try:
             if agent_name == "scraper":
-                from jobflow.agents.job_scraper import JobScraper
-                scraper = JobScraper()
-                result = scraper.run(payload.country_codes)
+                from jobflow.agents.job_sources import JobSources
+                result = JobSources().run(payload.country_codes)
                 agent_status[agent_name]["result"] = result
 
             elif agent_name == "matcher":
@@ -571,7 +595,7 @@ async def start_agent(payload: AgentStartPayload):
                 customizer = ResumeCustomizer()
                 job_ids = payload.job_ids or []
                 if not job_ids:
-                    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'new' LIMIT 10")
+                    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'scored' ORDER BY match_score DESC LIMIT 10")
                     job_ids = [j["id"] for j in jobs]
                 results = [customizer.run(jid) for jid in job_ids]
                 agent_status[agent_name]["result"] = {"customized": len([r for r in results if r])}
@@ -581,11 +605,18 @@ async def start_agent(payload: AgentStartPayload):
                 from jobflow.agents.application_bot import ApplicationBot
                 job_ids = payload.job_ids or []
                 if not job_ids:
-                    jobs = fetch_all("SELECT id FROM jobs WHERE status = 'new' LIMIT 5")
+                    jobs = fetch_all(
+                        "SELECT id FROM jobs WHERE status = 'scored' "
+                        "AND id NOT IN (SELECT job_id FROM applications) "
+                        "ORDER BY match_score DESC LIMIT 5"
+                    )
                     job_ids = [j["id"] for j in jobs]
                 bot = ApplicationBot()
                 results = asyncio.run(bot.run(job_ids))
-                agent_status[agent_name]["result"] = {"applied": len(results)}
+                agent_status[agent_name]["result"] = {
+                    "applied": sum(1 for r in results if r.get("success")),
+                    "prepared": len(results),
+                }
 
             elif agent_name == "scheduler":
                 from jobflow.agents.interview_scheduler import InterviewScheduler
