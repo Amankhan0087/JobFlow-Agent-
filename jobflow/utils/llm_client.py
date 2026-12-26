@@ -20,6 +20,10 @@ MAX_RETRIES = 3
 RETRY_BACKOFF_BASE = 2.0  # seconds
 
 
+class LLMEmptyResponse(RuntimeError):
+    """The model answered with no text. A reasoning model can spend its whole max_tokens on thinking."""
+
+
 class LLMClient:
     """
     Unified LLM client supporting Groq and Mistral API providers.
@@ -29,7 +33,7 @@ class LLMClient:
     GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
     MISTRAL_API_URL = "https://api.mistral.ai/v1/chat/completions"
 
-    GROQ_DEFAULT_MODEL = "llama3-8b-8192"
+    GROQ_DEFAULT_MODEL = "openai/gpt-oss-20b"
     MISTRAL_DEFAULT_MODEL = "mistral-small-latest"
 
     def __init__(self, provider: Optional[str] = None):
@@ -100,9 +104,17 @@ class LLMClient:
 
                 resp.raise_for_status()
                 data = resp.json()
-                content = data["choices"][0]["message"]["content"]
+                choice = data["choices"][0]
+                content = choice["message"].get("content")
+                if not content:
+                    raise LLMEmptyResponse(
+                        f"{self.model} returned no text (finish_reason={choice.get('finish_reason')}); "
+                        "try a larger max_tokens or another GROQ_MODEL"
+                    )
                 return content
 
+            except LLMEmptyResponse:
+                raise  # same request, same result: do not retry
             except httpx.HTTPStatusError as e:
                 logger.error(f"HTTP error {e.response.status_code}: {e.response.text[:200]}")
                 last_error = e
