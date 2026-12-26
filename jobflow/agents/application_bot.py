@@ -20,6 +20,7 @@ load_dotenv()
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from jobflow.database.db import fetch_one, fetch_all, insert_row, update_row, init_db
+from jobflow.utils.resume_loader import load_base_resume
 
 logger = logging.getLogger(__name__)
 
@@ -211,12 +212,7 @@ class ApplicationBot:
             result["notes"] = "Rate limit reached"
             return result
 
-        # Load profile data
-        profile_path = Path(__file__).parent.parent / "resume" / "base_resume.json"
-        profile_data = {}
-        if profile_path.exists():
-            with open(profile_path) as f:
-                profile_data = json.load(f)
+        profile_data = load_base_resume()
 
         async with async_playwright() as p:
             browser = await p.chromium.launch(
