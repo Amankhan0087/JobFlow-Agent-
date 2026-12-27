@@ -32,3 +32,9 @@ ui/react-app/build/
 Thumbs.db
 .env.local
 backups/
+
+# Personal resume data: copy jobflow/resume/base_resume.example.json to base_resume.json and fill it in.
+# Everything else in this folder stays out of the public repo too (the example and templates are kept).
+jobflow/resume/*
+!jobflow/resume/base_resume.example.json
+!jobflow/resume/templates/

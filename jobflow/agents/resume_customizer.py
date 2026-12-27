@@ -18,10 +18,10 @@ load_dotenv()
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from jobflow.database.db import fetch_one, fetch_all, insert_row, update_row, init_db
+from jobflow.utils.resume_loader import load_base_resume as load_resume_file
 
 logger = logging.getLogger(__name__)
 
-BASE_RESUME_PATH = Path(__file__).parent.parent / "resume" / "base_resume.json"
 RESUME_OUTPUT_DIR = Path(__file__).parent.parent.parent / "resume_outputs"
 
 
@@ -43,12 +43,8 @@ class ResumeCustomizer:
         return self.llm
 
     def load_base_resume(self, path: Optional[str] = None) -> Dict:
-        """Load base resume from JSON file."""
-        resume_path = Path(path) if path else BASE_RESUME_PATH
-        if not resume_path.exists():
-            raise FileNotFoundError(f"Base resume not found at {resume_path}")
-        with open(resume_path) as f:
-            data = json.load(f)
+        """Load the applicant's real resume (git-ignored base_resume.json)."""
+        data = load_resume_file(path)
         logger.info(f"Loaded base resume: {data.get('name', 'Unknown')}")
         return data
 

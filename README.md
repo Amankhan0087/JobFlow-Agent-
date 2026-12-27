@@ -104,7 +104,7 @@ jobflow/
 │   ├── db.py                   # Connection manager + helpers
 │   └── migrations/
 ├── resume/
-│   ├── base_resume.json        # Your master resume (edit this)
+│   ├── base_resume.example.json # Sample resume (copy to base_resume.json, which is git-ignored)
 │   └── templates/
 ├── utils/
 │   ├── llm_client.py           # Groq + Mistral API client
@@ -151,7 +151,7 @@ python -c "from jobflow.database.db import init_db; init_db()"
 
 ### 4. Edit Your Resume
 
-Open `jobflow/resume/base_resume.json` and replace the sample data with your actual resume details.
+Copy `jobflow/resume/base_resume.example.json` to `jobflow/resume/base_resume.json` and replace the sample data with your actual resume details. `base_resume.json` is git-ignored, so your phone number and email never reach the public repository. The matcher, resume tailoring and apply step refuse to run until you have done this.
 
 ### 5. Start the API
 

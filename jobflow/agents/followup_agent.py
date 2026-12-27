@@ -112,7 +112,7 @@ class FollowUpAgent:
             prompt = f"""Write a professional, concise follow-up email for a job application.
 
 Context: {template['context']}
-Applicant: AI/ML Engineer with 5+ years of experience
+Applicant: AI/ML Engineer (do not state any number of years of experience)
 Company: {company}
 Role: {job_title}
 Country: {country}

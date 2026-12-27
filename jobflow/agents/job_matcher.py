@@ -15,10 +15,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from jobflow.database.db import fetch_all, update_row
 from jobflow.utils.llm_client import LLMClient
+from jobflow.utils.resume_loader import load_base_resume
 
 logger = logging.getLogger(__name__)
-
-RESUME_PATH = Path(__file__).parent.parent / "resume" / "base_resume.json"
 
 MATCH_PROMPT = """You are a job match evaluator. Score how well this job matches the candidate's resume.
 
@@ -61,13 +60,8 @@ class JobMatcher:
         self._resume_cache: Optional[Dict] = None
 
     def _load_resume(self) -> Dict:
-        if self._resume_cache:
-            return self._resume_cache
-        if not RESUME_PATH.exists():
-            logger.warning("base_resume.json not found — using empty resume")
-            return {}
-        with open(RESUME_PATH) as f:
-            self._resume_cache = json.load(f)
+        if self._resume_cache is None:
+            self._resume_cache = load_base_resume()
         return self._resume_cache
 
     def _resume_summary(self, resume: Dict) -> Dict[str, str]:
@@ -146,8 +140,8 @@ class JobMatcher:
 
         if country_codes:
             placeholders = ",".join("?" * len(country_codes))
-            query += f" AND country IN ({placeholders})"
-            params = tuple(c.upper() for c in country_codes)
+            query += f" AND LOWER(country) IN ({placeholders})"
+            params = tuple(c.lower() for c in country_codes)
 
         query += f" LIMIT {limit}"
 
@@ -167,6 +161,7 @@ class JobMatcher:
             try:
                 update_row(
                     "jobs",
+                    job_dict["id"],
                     {
                         "match_score": score,
                         "match_details": json.dumps({
@@ -176,8 +171,6 @@ class JobMatcher:
                         }),
                         "status": "scored" if score >= self.min_score else "low_match",
                     },
-                    "id = ?",
-                    (job_dict["id"],),
                 )
                 scored += 1
                 if score >= self.min_score:
