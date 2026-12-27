@@ -64,11 +64,17 @@ def himalayas_item(n, title, restrictions, **extra):
     item = {
         "title": title,
         "companyName": f"HimCo {n}",
+        "companySlug": f"himco-{n}",
+        "excerpt": "Short summary.",
+        "salaryPeriod": "annual",
         "employmentType": "Full Time",
         "minSalary": 60000,
         "maxSalary": 90000,
         "currency": "EUR",
         "seniority": ["Mid-level"],
+        "timezoneRestrictions": [0, 1],
+        "parentCategories": ["Engineering"],
+        "expiryDate": TIMESTAMP + 5_000_000,
         "locationRestrictions": restrictions,
         "categories": ["Machine-Learning"],
         "description": f"<p>Ship LLM features {n}.</p>",
@@ -91,6 +97,8 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(parse_salary("60k-80k GBP"), (60000, 80000, "GBP"))
         self.assertEqual(parse_salary("Competitive"), (None, None, None))
         self.assertEqual(parse_salary("$50 - $70 / hour"), (None, None, "USD"))
+        self.assertEqual(parse_salary("$35,3k- $52k"), (35300, 52000, "USD"))
+        self.assertEqual(parse_salary("$3.5k–$5k/month"), (None, None, "USD"))
 
     def test_to_iso_date(self):
         self.assertEqual(to_iso_date(TIMESTAMP), TIMESTAMP_DATE)
@@ -188,32 +196,64 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(ml["job_description"], "Work on models 101.")
         self.assertEqual(ml["posted_date"], "2026-12-15")
 
-    def test_himalayas_advances_by_items_returned_and_stops_at_total(self):
-        items = [
-            himalayas_item(1, "Machine Learning Engineer", []),
-            himalayas_item(2, "Data Scientist", ["United States"]),
-            himalayas_item(3, "AI Engineer", [], description="", excerpt="Short summary only."),
-        ]
-        offsets = []
+    def test_himalayas_feed_follows_the_cursor(self):
+        responses = {
+            None: {"nextCursor": "abc", "jobs": [
+                himalayas_item(1, "Machine Learning Engineer", []),
+                himalayas_item(2, "Data Scientist", ["United States"]),
+            ]},
+            "abc": {"jobs": [
+                himalayas_item(3, "AI Engineer", [], description=""),
+                himalayas_item(4, "ML Engineer", [], salaryPeriod="hourly"),
+            ]},
+        }
+        cursors = []
 
         def handler(request):
-            offset = int(request.url.params["offset"])
-            offsets.append(offset)
-            # The API caps each response at 2 items, whatever limit was asked for.
-            return httpx.Response(200, json={"offset": offset, "limit": 2, "totalCount": 3, "jobs": items[offset:offset + 2]})
+            self.assertEqual(request.url.path, "/jobs/api")
+            cursors.append(request.url.params.get("cursor"))
+            return httpx.Response(200, json=responses[cursors[-1]])
 
-        config = {"country": "Remote", "source_options": {"himalayas": {"limit": 50, "pages": 10, "delay": 0}}}
+        config = {"country": "Remote", "source_options": {"himalayas": {"pages": 10, "delay": 0}}}
         jobs = HimalayasSource(client_for(handler)).fetch(config)
 
-        self.assertEqual(offsets, [0, 2])
-        self.assertEqual(len(jobs), 3)
-        first, restricted, excerpt_only = jobs
+        self.assertEqual(cursors, [None, "abc"])
+        first, restricted, excerpt_only, hourly = jobs
         self.assertEqual(first["application_url"], "https://himalayas.app/companies/himco-1/jobs/job-1")
         self.assertEqual((first["salary_min"], first["salary_max"], first["currency"]), (60000, 90000, "EUR"))
         self.assertEqual(first["_location_restrictions"], [])
         self.assertEqual(restricted["_location_restrictions"], ["United States"])
-        self.assertEqual(excerpt_only["job_description"], "Short summary only.")
+        self.assertEqual(excerpt_only["job_description"], "Short summary.")
         self.assertEqual(first["posted_date"], TIMESTAMP_DATE)
+        self.assertEqual((hourly["salary_min"], hourly["salary_max"], hourly["currency"]), (None, None, None))
+
+    def test_himalayas_searches_each_query_and_dedupes(self):
+        items = [himalayas_item(n, "AI Engineer", []) for n in (1, 2, 3)]
+        results = {"machine learning": items[:2] + items[2:], "ai engineer": items[1:2]}
+        seen = []
+
+        def handler(request):
+            self.assertEqual(request.url.path, "/jobs/api/search")
+            params = dict(request.url.params)
+            seen.append(params)
+            start = (int(params["page"]) - 1) * 2
+            found = results[params["q"]]
+            return httpx.Response(200, json={"totalCount": len(found), "jobs": found[start:start + 2]})
+
+        options = {"queries": ["machine learning", "ai engineer"], "pages": 5, "hide_ai_training": True, "delay": 0}
+        config = {"country": "Remote", "source_options": {"himalayas": options}}
+        with mock.patch.dict(os.environ, {"APPLICANT_COUNTRY": ""}):
+            jobs = HimalayasSource(client_for(handler)).fetch(config)
+
+        self.assertEqual(len(jobs), 3)
+        self.assertEqual([(p["q"], p["page"]) for p in seen],
+                         [("machine learning", "1"), ("machine learning", "2"), ("ai engineer", "1")])
+        self.assertTrue(all(p["worldwide"] == "true" and p["ai_training"] == "hide" for p in seen))
+
+        seen.clear()
+        with mock.patch.dict(os.environ, {"APPLICANT_COUNTRY": "Norway"}):
+            HimalayasSource(client_for(handler)).fetch(config)
+        self.assertTrue(all(p["country"] == "Norway" and "worldwide" not in p for p in seen))
 
 
 class JobSourcesRunTests(unittest.TestCase):

@@ -42,7 +42,6 @@ class ArbeitnowSource(Source):
             return None
         raw = {k: v for k, v in item.items() if k != "description"}
         raw["_visa_filter_requested"] = visa_filter
-        explicit_visa = item.get("visa_sponsorship")
         return build_job(
             platform=self.name,
             country=config.get("country", "Germany"),
@@ -51,7 +50,6 @@ class ArbeitnowSource(Source):
             job_description=html_to_text(item.get("description")),
             application_url=url,
             location_type="remote" if item.get("remote") else "unknown",
-            visa_sponsorship=bool(explicit_visa) if explicit_visa is not None else False,
             required_skills=item.get("tags") or [],
             posted_date=to_iso_date(item.get("created_at")),
             raw=raw,
