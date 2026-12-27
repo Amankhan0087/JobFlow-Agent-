@@ -5,8 +5,8 @@
   "language": "en",
   "sources": ["remotive", "himalayas"],
   "source_options": {
-    "remotive": {"queries": ["machine learning", "ai engineer"], "limit": 100, "delay": 31},
-    "himalayas": {"limit": 20, "pages": 5, "delay": 1}
+    "remotive": {"limit": 100},
+    "himalayas": {"queries": ["machine learning", "ai engineer"], "pages": 3, "hide_ai_training": true, "delay": 1}
   },
   "eligible_locations": ["worldwide", "anywhere", "global"]
 }

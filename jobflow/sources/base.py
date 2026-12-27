@@ -24,6 +24,9 @@ MAX_DESCRIPTION_CHARS = 8000
 
 _CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP"}
 _CURRENCY_CODES = ("USD", "EUR", "GBP", "CAD", "AUD", "CHF", "SGD", "AED", "SAR")
+_NOT_ANNUAL = re.compile(
+    r"(/\s*|\bper\s+)(hour|hr|day|week|wk|month|mo)\b|\b(hourly|daily|weekly|monthly)\b", re.IGNORECASE
+)
 
 
 def make_client() -> httpx.Client:
@@ -62,6 +65,7 @@ def parse_salary(text: Optional[str]) -> Tuple[Optional[float], Optional[float],
     """
     Parse free text such as '$90k - $120k' or '€60,000-80,000' into (min, max, currency).
     Numbers below 1000 are ignored: they are usually hourly rates or years, not annual pay.
+    Hourly, daily, weekly and monthly pay yields no amounts.
     """
     if not text:
         return None, None, None
@@ -70,8 +74,14 @@ def parse_salary(text: Optional[str]) -> Tuple[Optional[float], Optional[float],
         upper = text.upper()
         currency = next((c for c in _CURRENCY_CODES if re.search(rf"\b{c}\b", upper)), None)
 
+    if _NOT_ANNUAL.search(text):
+        return None, None, currency
+
     amounts: List[float] = []
     for number, k_suffix in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*([kK])?", text):
+        # '35,3k' is 35.3 thousand: a comma before one or two digits is a decimal comma.
+        if k_suffix and re.fullmatch(r"\d+,\d{1,2}", number):
+            number = number.replace(",", ".")
         try:
             value = float(number.replace(",", ""))
         except ValueError:

@@ -6,6 +6,9 @@ Public JSON API, no key. Terms to respect:
   run makes one call per query and waits between them;
 - jobs are delayed by 24 hours;
 - credit Remotive and link back to its job page (we store that page as the job URL).
+
+In a live check (December 2026) `search` was ignored: two different queries returned
+the same jobs. So the config sets no queries and the title filter does the matching.
 https://remotive.com/remote-jobs/api
 """
 
