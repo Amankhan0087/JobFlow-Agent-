@@ -38,3 +38,9 @@ backups/
 jobflow/resume/*
 !jobflow/resume/base_resume.example.json
 !jobflow/resume/templates/
+
+# Job agent: personal answers, tailored resumes, cover letters and the tracker stay local.
+jobflow/configs/answers.json
+jobflow/configs/companies.json
+output/
+jobagent.db

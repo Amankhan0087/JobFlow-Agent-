@@ -1,0 +1,18 @@
+{
+  "_note": "Copy to jobflow/configs/answers.json (git-ignored) and fill in. Questions about work authorisation, visa, legal status, age or anything you certify are never answered from this file: the agent stops and you answer them.",
+  "phone": "",
+  "city": "",
+  "years_experience": "1.5",
+  "years_python": "",
+  "years_ai": "",
+  "notice_period": "",
+  "expected_salary": "",
+  "linkedin": "",
+  "github": "",
+  "website": "",
+  "english_level": "Professional",
+  "willing_to_relocate": "Yes",
+  "ok_with_remote": "Yes",
+  "availability": "",
+  "timezone_overlap": "Yes"
+}

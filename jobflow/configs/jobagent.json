@@ -1,0 +1,23 @@
+{
+  "search": {
+    "keywords": ["AI Engineer", "LLM Engineer", "Generative AI Engineer", "Applied AI Engineer", "Machine Learning Engineer", "AI Agent Engineer"],
+    "locations": ["Worldwide", "European Union", "United States", "United Kingdom", "Canada", "Germany", "Netherlands", "United Arab Emirates"],
+    "days": 7,
+    "per_search": 25
+  },
+  "profile": {
+    "applicant_country": "Pakistan",
+    "accept_senior": false,
+    "english_only": true
+  },
+  "thresholds": {
+    "shortlist_min": 70
+  },
+  "company_rules": {
+    "min_age_years": 5,
+    "min_employees": 50,
+    "startup_ok_countries": ["germany", "netherlands", "france", "spain", "portugal", "ireland", "poland", "sweden", "denmark", "finland", "norway", "austria", "switzerland", "belgium", "italy", "estonia", "united kingdom", "europe"]
+  },
+  "daily_apply_limit": 10,
+  "output_dir": "output"
+}

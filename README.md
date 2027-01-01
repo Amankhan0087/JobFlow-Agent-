@@ -299,3 +299,38 @@ MIT — free to use, modify, and distribute.
 
 *Built for personal use. Designed to scale to SaaS.*
 *Target markets: UAE · UK · Saudi Arabia · Germany*
+
+---
+
+## LinkedIn Job Agent
+
+Finds remote (or visa-sponsored) AI roles, checks each posting and company, scores the fit
+against your resume, tailors the resume and writes a cover letter per job, applies only to the
+jobs you approve, and tracks every application.
+
+### Pipeline
+
+| Step | Command | What happens |
+|---|---|---|
+| Sign in | `python -m jobflow.jobagent login` | Opens a browser window; you sign in to LinkedIn yourself. The session stays in a local profile folder. |
+| Find | `python -m jobflow.jobagent search` | Searches LinkedIn (remote filter, last 7 days) for each keyword and location in `configs/jobagent.json`. `feeds` adds Remotive, Himalayas and Arbeitnow; `import FILE.json` adds jobs from anywhere. |
+| Check | `python -m jobflow.jobagent shortlist` | Drops jobs that are closed, unpaid, too senior, not open to applicants in your country (unless they sponsor visas) or at companies that are too young. Company age and size come from `configs/companies.json`, the job source or Wikidata. |
+| Score | (part of shortlist) | Share of the skills the posting asks for that your resume backs up, minus a penalty for missing years; averaged with a Groq score when `GROQ_API_KEY` is set. 80+ fits as is, 70 to 79 gets tailored, below 70 is skipped. |
+| Tailor | `python -m jobflow.jobagent prepare` | Resume PDF + DOCX and a cover letter per job in `output/applications/`. Skills the job asks for move first and the summary is rewritten, but nothing is added: a summary or letter that names a skill or number your resume does not have is rejected. Gaps are listed in `notes.json` for you. |
+| Approve | `python -m jobflow.jobagent approve ID ...` | Only jobs you approve can be applied to. |
+| Apply | `python -m jobflow.jobagent apply` then `apply --submit` | Fills LinkedIn Easy Apply with the tailored PDF, letter and `configs/answers.json`. Without `--submit` it stops at the Submit step. It never answers work authorisation, visa, legal status, age, health or any certify or agree question: it pauses and you answer in the window. Jobs that apply on the company's site open there for you. |
+| Track | `python -m jobflow.jobagent tracker --export` | Every job with its score, checks, files and status, as CSV and Excel. |
+
+### Setup
+
+```
+pip install -r requirements.txt
+playwright install chromium
+copy jobflow\configs\answers.example.json jobflow\configs\answers.json   (then fill it in)
+```
+
+Your resume is read from `jobflow/resume/base_resume.json` (git-ignored). `answers.json`,
+`companies.json`, the tracker database and everything in `output/` stay on your machine.
+
+**Note:** LinkedIn's User Agreement does not allow automated activity, so an account that applies
+through a script can be restricted. Keep `daily_apply_limit` low and watch the window while it runs.
